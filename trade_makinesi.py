@@ -304,7 +304,13 @@ def monte_carlo(close, side, sl, tp, horizon, n=10_000, neutral=False, block=5, 
     final = paths[:, -1]
     open_pnl = (final - 1) if side == "long" else (1 - final)
     pnl = np.where(win, tp, np.where(loss, -sl, open_pnl))
+    d_tp = f_tp[win] + 1      # hedefe ulaşılan gün (1 = ilk işlem günü)
+    d_sl = f_sl[loss] + 1
     return {
+        "d_tp_avg": float(d_tp.mean()) if d_tp.size else float("nan"),
+        "d_tp_med": float(np.median(d_tp)) if d_tp.size else float("nan"),
+        "d_tp_fast": float(np.percentile(d_tp, 25)) if d_tp.size else float("nan"),
+        "d_sl_avg": float(d_sl.mean()) if d_sl.size else float("nan"),
         "p_tp": float(win.mean()), "p_sl": float(loss.mean()), "p_open": float((~win & ~loss).mean()),
         "ev_pct": float(pnl.mean()), "ev_R": float(pnl.mean() / sl), "p5": float(np.percentile(pnl, 5)),
         "fan": np.percentile(paths, [5, 25, 50, 75, 95], axis=0),
@@ -511,6 +517,13 @@ if "scan" in st.session_state:
                           delta_color="off")
                 k4.metric("Kâr al olasılığı", f"%{m['p_tp'] * 100:.0f}", f"Stop %{m['p_sl'] * 100:.0f}",
                           delta_color="off")
+                if not math.isnan(m["d_tp_avg"]):
+                    st.info(f"Hedefe ulaşan senaryolarda ortalama **{m['d_tp_avg']:.0f} işlem günü** "
+                            f"(≈ {m['d_tp_avg'] * 7 / 5:.0f} takvim günü) sürdü. Yarısı {m['d_tp_med']:.0f} günde, "
+                            f"en hızlı %25'i {m['d_tp_fast']:.0f} günde hedefe vardı. "
+                            f"Stopa takılanlar ortalama {m['d_sl_avg']:.0f}. günde stop oldu.")
+                else:
+                    st.info(f"{horizon} işlem günü içinde hedefe ulaşan senaryo çıkmadı.")
                 for reason in r["reasons"]:
                     st.caption("• " + reason)
 
@@ -539,12 +552,13 @@ if "scan" in st.session_state:
                     "Kâr al %": [x["p_tp"] * 100 for x in sim.m],
                     "Stop %": [x["p_sl"] * 100 for x in sim.m],
                     "Süre doldu %": [x["p_open"] * 100 for x in sim.m],
+                    "Hedefe ort. gün": [x["d_tp_avg"] for x in sim.m],
                     "Beklenen değer (R)": [x["ev_R"] for x in sim.m],
                     "En kötü %5 (%)": [x["p5"] * 100 for x in sim.m],
                 }), hide_index=True, width="stretch", column_config={
                     c: st.column_config.NumberColumn(format="%.1f") for c in
                     ["Kâr al %", "Stop %", "Süre doldu %", "En kötü %5 (%)"]
-                } | {"Beklenen değer (R)": st.column_config.NumberColumn(format="%+.2f")})
+                } | {"Hedefe ort. gün": st.column_config.NumberColumn(format="%.0f")} | {"Beklenen değer (R)": st.column_config.NumberColumn(format="%+.2f")})
                 st.plotly_chart(fan_chart(m["fan"], entry, sl, tp, side), width="stretch")
 
                 st.markdown(f"**Haberler (son 48 saat) · yorum: {news['method']} · skor {news['score']:+.2f}**")

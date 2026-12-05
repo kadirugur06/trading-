@@ -1,6 +1,5 @@
-streamlit>=1.50
-yfinance>=0.2.50
-plotly>=5.20
+streamlit
+yfinance
 pandas
 numpy
-anthropic  # istege bagli: ANTHROPIC_API_KEY varsa haberleri Claude yorumlar
+plotly
